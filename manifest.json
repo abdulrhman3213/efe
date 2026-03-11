@@ -1,0 +1,21 @@
+{
+  "name": "Operation Sept 15 Tracker",
+  "short_name": "Op Sept 15",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#3b82f6",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/1455/1455324.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/1455/1455324.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ]
+}

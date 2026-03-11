@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Operation Sept 15</title>
+    
+    <link rel="manifest" href="./manifest.json">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/localforage@1.10.0/dist/localforage.min.js"></script>
+
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <meta name="theme-color" content="#f8fafc">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Op Sept 15">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/1455/1455324.png">
+    <link rel="icon" type="image/png" href="https://cdn-icons-png.flaticon.com/512/1455/1455324.png">
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap');
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            overflow-x: hidden;
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        .animate-in { animation: fadeIn 0.2s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        ::-webkit-scrollbar { display: none; }
+        * { scrollbar-width: none; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel" data-type="module">
+        const { useState, useEffect, useMemo, useRef } = React;
+
+        // -------------------------------------------------------------------
+        // 🚀 SMART ICON COMPONENT (يمنع تعطل التطبيق)
+        // -------------------------------------------------------------------
+        const Icon = ({ name, className = '' }) => {
+            const spanRef = useRef(null);
+            useEffect(() => {
+                if (spanRef.current && window.lucide) {
+                    spanRef.current.innerHTML = `<i data-lucide="${name}" class="${className}"></i>`;
+                    window.lucide.createIcons({ root: spanRef.current });
+                }
+            }, [name, className]);
+            return <span ref={spanRef} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}></span>;
+        };
+
+        const END_DATE = new Date(2026, 8, 15); // September 15, 2026
+        const TARGET_HOURS = 11.5;
+
+        const App = () => {
+            const [logs, setLogs] = useState({});
+            const [isDataLoaded, setIsDataLoaded] = useState(false);
+            const [currentDate, setCurrentDate] = useState(new Date(2026, 2, 1)); // Start at March 2026
+            
+            // Modal state
+            const [isModalOpen, setIsModalOpen] = useState(false);
+            const [selectedDate, setSelectedDate] = useState(null);
+            const [inputValue, setInputValue] = useState('');
+
+            // ---------------------------------------------------------
+            // DATA MIGRATION & LOADING (LocalForage IndexedDB)
+            // ---------------------------------------------------------
+            useEffect(() => {
+                const loadData = async () => {
+                    try {
+                        let saved = await localforage.getItem('op_sept15_logs_db');
+                        
+                        if (!saved) {
+                            // Migration from old localStorage just in case you tested it there
+                            const oldData = localStorage.getItem('op_sept15_logs');
+                            if (oldData) {
+                                saved = JSON.parse(oldData);
+                                await localforage.setItem('op_sept15_logs_db', saved);
+                            } else {
+                                saved = {};
+                            }
+                        }
+                        
+                        setLogs(saved);
+                        setIsDataLoaded(true);
+                    } catch (error) {
+                        console.error("Error loading data", error);
+                        setLogs({});
+                        setIsDataLoaded(true);
+                    }
+                };
+                loadData();
+            }, []);
+
+            // Save Data to IndexedDB automatically
+            useEffect(() => {
+                if (isDataLoaded) {
+                    localforage.setItem('op_sept15_logs_db', logs).catch(err => {
+                        console.error("Storage error:", err);
+                    });
+                }
+            }, [logs, isDataLoaded]);
+
+            // ---------------------------------------------------------
+            // Helper Functions
+            // ---------------------------------------------------------
+            const getProgressStatus = (hours) => {
+                if (hours === undefined || hours === null) return { color: 'bg-gray-100 dark:bg-slate-800 text-gray-400', emoji: '⬜', label: 'No data' };
+                if (hours === 0) return { color: 'bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-400', emoji: '😴', label: 'Resting' };
+                if (hours > 0 && hours < 5) return { color: 'bg-orange-100 text-orange-600 dark:bg-orange-900/40 dark:text-orange-400', emoji: '🥱', label: 'Warming Up' };
+                if (hours >= 5 && hours < 9) return { color: 'bg-yellow-100 text-yellow-600 dark:bg-yellow-900/40 dark:text-yellow-400', emoji: '🙂', label: 'Making Progress' };
+                if (hours >= 9 && hours < 11.5) return { color: 'bg-lime-200 text-lime-700 dark:bg-lime-900/50 dark:text-lime-400', emoji: '😤', label: 'Almost There' };
+                if (hours >= 11.5) return { color: 'bg-green-500 text-white shadow-lg shadow-green-500/30 font-bold', emoji: '🔥', label: 'Goal Crushed!' };
+                return { color: 'bg-gray-100', emoji: '⬜', label: '' };
+            };
+
+            const formatDateString = (year, month, day) => {
+                return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            };
+
+            // ---------------------------------------------------------
+            // Calendar Logic
+            // ---------------------------------------------------------
+            const year = currentDate.getFullYear();
+            const month = currentDate.getMonth();
+            
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const firstDayOfMonth = new Date(year, month, 1).getDay();
+
+            const handlePrevMonth = () => {
+                setCurrentDate(new Date(year, month - 1, 1));
+            };
+
+            const handleNextMonth = () => {
+                if (year === END_DATE.getFullYear() && month >= END_DATE.getMonth()) return;
+                setCurrentDate(new Date(year, month + 1, 1));
+            };
+
+            const isNextDisabled = year === END_DATE.getFullYear() && month === END_DATE.getMonth();
+
+            // ---------------------------------------------------------
+            // Stats & Calculations
+            // ---------------------------------------------------------
+            const stats = useMemo(() => {
+                const logValues = Object.values(logs);
+                const totalHours = logValues.reduce((sum, hrs) => sum + hrs, 0);
+                const daysWorked = logValues.filter(h => h > 0).length;
+                const perfectDays = logValues.filter(h => h >= TARGET_HOURS).length;
+                
+                const today = new Date();
+                today.setHours(0,0,0,0);
+                const diffTime = END_DATE - today;
+                const daysLeft = Math.max(0, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
+
+                return { totalHours, daysWorked, perfectDays, daysLeft };
+            }, [logs]);
+
+            // ---------------------------------------------------------
+            // Handlers
+            // ---------------------------------------------------------
+            const openModal = (day) => {
+                const dateStr = formatDateString(year, month, day);
+                const selectedDateObj = new Date(year, month, day);
+                
+                if (selectedDateObj > END_DATE) return;
+
+                setSelectedDate(dateStr);
+                setInputValue(logs[dateStr] !== undefined ? logs[dateStr].toString() : '');
+                setIsModalOpen(true);
+            };
+
+            const saveHours = (e) => {
+                e.preventDefault();
+                const hours = parseFloat(inputValue);
+                
+                if (!isNaN(hours) && hours >= 0 && hours <= 24) {
+                    setLogs(prev => ({ ...prev, [selectedDate]: hours }));
+                    setIsModalOpen(false);
+                }
+            };
+
+            if (!isDataLoaded) {
+                return (
+                    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center">
+                        <Icon name="target" className="w-12 h-12 text-blue-500 animate-pulse" />
+                    </div>
+                );
+            }
+
+            return (
+                <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 font-sans p-4 md:p-8">
+                    <div className="max-w-4xl mx-auto space-y-6">
+                        
+                        {/* Header Dashboard */}
+                        <header className="bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-800">
+                            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                                <div>
+                                    <h1 className="text-3xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-3">
+                                        <Icon name="target" className="w-8 h-8 text-blue-500" />
+                                        Operation Sept 15
+                                    </h1>
+                                    <p className="text-slate-500 dark:text-slate-400 mt-1">
+                                        Daily Mission: <strong className="text-slate-700 dark:text-slate-300">11.5 Hours</strong> of focused work.
+                                    </p>
+                                </div>
+                                
+                                <div className="bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-6 py-3 rounded-2xl flex items-center gap-4">
+                                    <div className="text-center">
+                                        <div className="text-2xl font-black">{stats.daysLeft}</div>
+                                        <div className="text-xs uppercase tracking-wider font-bold opacity-80">Days Left</div>
+                                    </div>
+                                    <div className="w-px h-10 bg-blue-200 dark:bg-blue-800"></div>
+                                    <div className="text-center">
+                                        <div className="text-2xl font-black flex items-center justify-center gap-1">
+                                            {stats.perfectDays} <Icon name="flame" className="w-5 h-5 text-orange-500" />
+                                        </div>
+                                        <div className="text-xs uppercase tracking-wider font-bold opacity-80">Perfect Days</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </header>
+
+                        {/* Calendar Section */}
+                        <main className="bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+                            
+                            {/* Calendar Controls */}
+                            <div className="flex items-center justify-between p-6 border-b border-slate-100 dark:border-slate-800">
+                                <h2 className="text-xl font-bold flex items-center gap-2">
+                                    <Icon name="calendar" className="w-5 h-5 text-slate-400" />
+                                    {currentDate.toLocaleString('default', { month: 'long' })} {year}
+                                </h2>
+                                <div className="flex gap-2">
+                                    <button 
+                                        onClick={handlePrevMonth}
+                                        className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors"
+                                    >
+                                        <Icon name="chevron-left" className="w-6 h-6" />
+                                    </button>
+                                    <button 
+                                        onClick={handleNextMonth}
+                                        disabled={isNextDisabled}
+                                        className={`p-2 rounded-full transition-colors ${isNextDisabled ? 'opacity-30 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+                                    >
+                                        <Icon name="chevron-right" className="w-6 h-6" />
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Calendar Grid */}
+                            <div className="p-6">
+                                <div className="grid grid-cols-7 gap-2 md:gap-4 mb-2">
+                                    {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
+                                        <div key={day} className="text-center text-xs font-bold tracking-wider text-slate-400 uppercase">
+                                            {day}
+                                        </div>
+                                    ))}
+                                </div>
+
+                                <div className="grid grid-cols-7 gap-2 md:gap-4">
+                                    {/* Empty slots for start of month */}
+                                    {Array.from({ length: firstDayOfMonth }).map((_, i) => (
+                                        <div key={`empty-${i}`} className="aspect-square opacity-0"></div>
+                                    ))}
+
+                                    {/* Days of the month */}
+                                    {Array.from({ length: daysInMonth }).map((_, i) => {
+                                        const day = i + 1;
+                                        const dateStr = formatDateString(year, month, day);
+                                        const isAfterEnd = new Date(year, month, day) > END_DATE;
+                                        const hoursLogged = logs[dateStr];
+                                        const status = getProgressStatus(hoursLogged);
+
+                                        return (
+                                            <button
+                                                key={day}
+                                                onClick={() => openModal(day)}
+                                                disabled={isAfterEnd}
+                                                className={`
+                                                    relative aspect-square rounded-2xl p-2 flex flex-col items-center justify-center gap-1 transition-all duration-200
+                                                    ${isAfterEnd ? 'opacity-20 cursor-not-allowed bg-slate-100 dark:bg-slate-800' : 'hover:scale-105 active:scale-95 cursor-pointer'}
+                                                    ${status.color}
+                                                `}
+                                            >
+                                                <span className="text-sm font-bold opacity-80 absolute top-2 left-2">{day}</span>
+                                                
+                                                {hoursLogged !== undefined ? (
+                                                    <>
+                                                        <span className="text-2xl md:text-3xl mt-3">{status.emoji}</span>
+                                                        <span className="text-xs font-bold md:text-sm">{hoursLogged}h</span>
+                                                    </>
+                                                ) : (
+                                                    <span className="text-2xl md:text-3xl opacity-30 mt-3">{status.emoji}</span>
+                                                )}
+
+                                                {/* Target indicator */}
+                                                {hoursLogged >= TARGET_HOURS && (
+                                                    <div className="absolute top-2 right-2">
+                                                        <Icon name="trophy" className="w-3 h-3 text-yellow-300" />
+                                                    </div>
+                                                )}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        </main>
+
+                        {/* Legend */}
+                        <div className="flex flex-wrap items-center justify-center gap-4 text-sm text-slate-500 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+                            <span className="flex items-center gap-1">😴 0h</span>
+                            <span className="flex items-center gap-1">🥱 &lt;5h</span>
+                            <span className="flex items-center gap-1">🙂 5-8h</span>
+                            <span className="flex items-center gap-1">😤 9-11h</span>
+                            <span className="flex items-center gap-1 font-bold text-green-600 dark:text-green-400">🔥 11.5h+ (Goal)</span>
+                        </div>
+
+                    </div>
+
+                    {/* Logging Modal */}
+                    {isModalOpen && (
+                        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in">
+                            <div className="bg-white dark:bg-slate-900 w-full max-w-sm rounded-3xl shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800">
+                                <div className="flex justify-between items-center p-6 border-b border-slate-100 dark:border-slate-800">
+                                    <h3 className="text-xl font-bold">Log Hours</h3>
+                                    <button onClick={() => setIsModalOpen(false)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full">
+                                        <Icon name="x" className="w-5 h-5" />
+                                    </button>
+                                </div>
+                                
+                                <form onSubmit={saveHours} className="p-6 space-y-6">
+                                    <div>
+                                        <label className="block text-sm font-bold text-slate-500 mb-2">
+                                            Date: {selectedDate}
+                                        </label>
+                                        <div className="relative">
+                                            <input
+                                                type="number"
+                                                step="0.5"
+                                                min="0"
+                                                max="24"
+                                                autoFocus
+                                                required
+                                                value={inputValue}
+                                                onChange={(e) => setInputValue(e.target.value)}
+                                                className="w-full text-4xl font-black bg-slate-100 dark:bg-slate-800 border-none rounded-2xl py-4 px-6 focus:ring-4 focus:ring-blue-500/20 outline-none transition-all text-center"
+                                                placeholder="0.0"
+                                            />
+                                            <span className="absolute right-6 top-1/2 -translate-y-1/2 text-xl font-bold text-slate-400">hrs</span>
+                                        </div>
+                                    </div>
+
+                                    {/* Mini progress bar inside modal */}
+                                    <div className="space-y-2">
+                                        <div className="flex justify-between text-xs font-bold text-slate-400">
+                                            <span>0h</span>
+                                            <span className="text-green-500">Goal: 11.5h</span>
+                                        </div>
+                                        <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                                            <div 
+                                                className="h-full bg-blue-500 transition-all duration-300"
+                                                style={{ width: `${Math.min(100, (parseFloat(inputValue || 0) / TARGET_HOURS) * 100)}%` }}
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <button
+                                        type="submit"
+                                        className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-2xl transition-all hover:scale-[1.02] active:scale-[0.98]"
+                                    >
+                                        Save Progress
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js')
+            .then(reg => console.log('Service Worker Registered Successfully!'))
+            .catch(err => console.log('Service Worker Registration Failed:', err));
+        });
+      }
+    </script>
+</body>
+</html>
